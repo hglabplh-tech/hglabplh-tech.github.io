@@ -281,7 +281,7 @@ How to refactor this cleanly:
 
 There are many different ways to handle logic in a Java switch statement. There is a classic switch, like in ANSI C, which it is influenced by. And there is a new switch statement with a `"functional"` touch -> the result of the switch statement can be directly assigned to a variable with the type of the result. This is sometimes confusing. So my first proposal is to use the same kind of switch statement throughout the application so development stays clean and straightforward.
 
-The point with the original switch is that the break statement is necessary to get the awaited continuation. To use case statements without break, I implemented grouping values, for example, weekends and weekdays. Here is a positive example: 
+The point with the original switch is that the break statement is necessary to get the awaited continuation. To use switch cases without break, I grouped values, for example, weekends and weekdays. Here is a positive example: 
 
 
 ```java
@@ -466,7 +466,7 @@ System.out.println(message);
 ``` 
 So, to avoid pitfalls, I strongly recommend that if you use Java 17+, you also use the new switch, and if you use Java 8, avoid fall-through whenever you can.
 
-### 5\. Wrong or too much use of `continue`and `break`:
+### 5\. Wrong or too much use of `continue`and `break` and `return`:
 
 Another thing that is not valuable for a clean design is the usage of `break` and `continue` in places where it is not necessary, or, like a `break` in an inner loop with a label to the outer loop:
 
@@ -636,7 +636,7 @@ public String findFirstValidBatch(List<Batch> batches) {
 }
 
 ``` 
-#### Here some reasons why it is so confusing:
+#### Here are some reasons why it is so confusing:
 
 
 
@@ -651,7 +651,8 @@ _**And now a real horror scenario where connections to SSL can be broken uninten
 
 ```java
 
-public String processStream(Queue<Packet> packets, SocketConnection conn) {
+public String processStream(Queue<Packet> packets, SocketConnection conn) 
+							throws IOException {
     StringBuilder buffer = new StringBuilder();
     int retries = 0;
 
@@ -774,7 +775,324 @@ private boolean appendDataPacket(Packet pkt, SocketConnection conn, StringBuilde
 
 - **Flat Readability:** Extracting appendDataPacket removes three levels of nested if statements from the main loop, allowing you to read the state machine like a table of contents.
 
------ will be continued soon -----
+### 6\. The right use of `try`/`catch`, `throw` and `finally` :
+
+The exception handling in Java is very complex. There are many different ways to handle exceptions. Here is one examplee of a clean exception handling for Network I/O:
+
+```java
+
+import javax.net.ssl.HttpsURLConnection;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
+
+public class LegacyHttpPipeWithRedirects {
+
+    public void pipeData(String sourceUrlStr, String targetUrlStr) throws IOException {
+        URL sourceUrl = parseHttpsUrl(sourceUrlStr);
+        URL targetUrl = parseHttpsUrl(targetUrlStr);
+
+        HttpsURLConnection sourceConn = openConnection(sourceUrl, "GET", false);
+        try {
+            int sourceStatus = sourceConn.getResponseCode();
+            // Accepts 200 OK, 201 Created, 204 No Content, etc.
+            if (!isSuccess(sourceStatus)) {
+                throw new IOException("Source failed (" + sourceStatus + "): " + readError(sourceConn));
+            }
+
+            HttpsURLConnection targetConn = openConnection(targetUrl, "POST", true);
+            try {
+                try (InputStream in = sourceConn.getInputStream();
+                     OutputStream out = targetConn.getOutputStream()) {
+                    in.transferTo(out);
+                }
+
+                int targetStatus = targetConn.getResponseCode();
+                // 201 Created is standard for successful POST creation
+                if (!isSuccess(targetStatus)) {
+                    throw new IOException("Target failed (" + targetStatus + "): " + readError(targetConn));
+                }
+            } finally {
+                targetConn.disconnect();
+            }
+        } finally {
+            sourceConn.disconnect();
+        }
+    }
+
+    private URL parseHttpsUrl(String rawUrl) throws IOException {
+        try {
+            URL url = new URI(rawUrl).toURL();
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new IOException("Only HTTPS URLs are supported: " + rawUrl);
+            }
+            return url;
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            throw new IOException("Invalid URL syntax: " + rawUrl, e);
+        }
+    }
+
+    private HttpsURLConnection openConnection(URL url, String method, boolean doOutput) throws IOException {
+        HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+        conn.setRequestMethod(method);
+        // Explicitly enable automatic redirects (true by default, but good to be explicit)
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(5000);
+        conn.setReadTimeout(10000);
+        conn.setDoOutput(doOutput);
+        return conn;
+    }
+
+    private boolean isSuccess(int statusCode) {
+        return statusCode >= 200 && statusCode < 300;
+    }
+
+    private String readError(HttpsURLConnection conn) {
+        try (InputStream err = conn.getErrorStream()) {
+            return (err != null) ? new String(err.readAllBytes()) : "No error body";
+        } catch (IOException e) {
+            return "Failed to read error stream";
+        }
+    }
+}
+
+``` 
+
+And another example with a modern implementation:
+
+```java
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+public class ModernHttpPipeWithRedirects {
+
+    private final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            // Follows 301, 302, 307, 308 automatically (blocks HTTPS -> HTTP downgrades)
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    public void pipeData(String sourceUrlStr, String targetUrlStr) throws IOException, InterruptedException {
+        URI sourceUri = parseUri(sourceUrlStr);
+        URI targetUri = parseUri(targetUrlStr);
+
+        HttpRequest getRequest = HttpRequest.newBuilder(sourceUri)
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+
+        HttpResponse<InputStream> sourceResponse = client.send(
+                getRequest,
+                HttpResponse.BodyHandlers.ofInputStream()
+        );
+
+        try (InputStream responseStream = sourceResponse.body()) {
+            if (!isSuccess(sourceResponse.statusCode())) {
+                String errorBody = new String(responseStream.readAllBytes());
+                throw new IOException("Source failed (" + sourceResponse.statusCode() + "): " + errorBody);
+            }
+
+            HttpRequest postRequest = HttpRequest.newBuilder(targetUri)
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.ofInputStream(() -> responseStream))
+                    .build();
+
+            HttpResponse<String> targetResponse = client.send(
+                    postRequest,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
+            // Accepts 200 OK, 201 Created, 202 Accepted, etc.
+            if (!isSuccess(targetResponse.statusCode())) {
+                throw new IOException("Target failed (" + targetResponse.statusCode() + "): " + targetResponse.body());
+            }
+        }
+    }
+
+    private URI parseUri(String rawUrl) throws IOException {
+        try {
+            URI uri = new URI(rawUrl);
+            if (uri.getScheme() == null || !uri.getScheme().equalsIgnoreCase("https")) {
+                throw new IOException("URI must use HTTPS scheme: " + rawUrl);
+            }
+            return uri;
+        } catch (URISyntaxException e) {
+            throw new IOException("Malformed URL string: " + rawUrl, e);
+        }
+    }
+
+    private boolean isSuccess(int statusCode) {
+        return statusCode >= 200 && statusCode < 300;
+    }
+}
+
+```
+To show that differentiated exception handling, as in the example above, leads to better readability and is clearer, here is an example of the same code with complete generalized exception handling:
+
+```java
+
+import javax.net.ssl.HttpsURLConnection;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.MalformedURLException;
+import java.net.URL;
+
+public class ConfusingHttpPipe {
+
+    // Anti-pattern #1: Declaring 'throws Exception' hides what actually fails
+    public boolean pipeData(String sourceUrlStr, String targetUrlStr) throws Exception {
+        HttpsURLConnection sourceConn = null;
+        HttpsURLConnection targetConn = null;
+
+        try {
+            URL sourceUrl = new URL(sourceUrlStr);
+            URL targetUrl = new URL(targetUrlStr);
+
+            sourceConn = (HttpsURLConnection) sourceUrl.openConnection();
+            sourceConn.setInstanceFollowRedirects(true);
+
+            // Anti-pattern #2: Calling getInputStream() BEFORE checking getResponseCode().
+            // If the server returns 404 or 500, Java throws a misleading FileNotFoundException!
+            InputStream in = sourceConn.getInputStream();
+
+            targetConn = (HttpsURLConnection) targetUrl.openConnection();
+            targetConn.setDoOutput(true);
+            OutputStream out = targetConn.getOutputStream();
+
+            byte[] buffer = new byte[4096];
+            int bytesRead;
+            while ((bytesRead = in.read(buffer)) != -1) {
+                out.write(buffer, 0, bytesRead);
+            }
+
+            // Streams are only closed if NO exception occurred above
+            in.close();
+            out.close();
+
+            int status = targetConn.getResponseCode();
+            if (status == 200 || status == 201) {
+                return true;
+            } else {
+                // Anti-pattern #3: Throwing a generic RuntimeException with no error stream details
+                throw new RuntimeException("Something went wrong: " + status);
+            }
+
+        } catch (MalformedURLException e) {
+            // Anti-pattern #4: Swallowing the exception and returning false!
+            // Now the caller has to deal with BOTH checked exceptions AND boolean return codes.
+            e.printStackTrace();
+            return false;
+
+        } catch (Exception e) {
+            // Anti-pattern #5: Catch-and-rethrow that destroys the original stack trace
+            throw new Exception("Failed to pipe data: " + e.getMessage());
+
+        } finally {
+            // Anti-pattern #6: Unprotected cleanup inside finally!
+            // If targetConn.disconnect() throws an error, it masks the real exception from the try block.
+            if (targetConn != null) {
+                targetConn.disconnect();
+            }
+            if (sourceConn != null) {
+                sourceConn.disconnect();
+            }
+        }
+    }
+}
+
+``` 
+
+Now, a clean handling with `multiple` exceptions and `resource try` and finally to see how exceptions can make life easy:
+
+```java
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+public class SafeHttpClientMultiCatch {
+
+    private final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    public void pipeData(String sourceUrl, String targetUrl) throws TransferException {
+        try {
+            HttpRequest getRequest = HttpRequest.newBuilder(new URI(sourceUrl))
+                    .timeout(Duration.ofSeconds(10))
+                    .GET()
+                    .build();
+
+            HttpResponse<InputStream> sourceResponse = client.send(
+                    getRequest,
+                    HttpResponse.BodyHandlers.ofInputStream()
+            );
+
+            // try-with-resources ensures the response InputStream closes on any exit or error
+            try (InputStream responseStream = sourceResponse.body()) {
+                if (!isSuccess(sourceResponse.statusCode())) {
+                    String errorBody = new String(responseStream.readAllBytes());
+                    throw new IOException("Source error (" + sourceResponse.statusCode() + "): " + errorBody);
+                }
+
+                HttpRequest postRequest = HttpRequest.newBuilder(new URI(targetUrl))
+                        .timeout(Duration.ofSeconds(10))
+                        .POST(HttpRequest.BodyPublishers.ofInputStream(() -> responseStream))
+                        .build();
+
+                HttpResponse<String> targetResponse = client.send(
+                        postRequest,
+                        HttpResponse.BodyHandlers.ofString()
+                );
+
+                // Accepts 200 OK, 201 Created, 204 No Content, etc.
+                if (!isSuccess(targetResponse.statusCode())) {
+                    throw new IOException("Target error (" + targetResponse.statusCode() + "): " + targetResponse.body());
+                }
+            }
+
+        } catch (URISyntaxException | IOException | InterruptedException ex) {
+            // Crucial: Restore interrupt status if the thread was interrupted
+            if (ex instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            throw new TransferException("HTTP transfer failed from " + sourceUrl + " to " + targetUrl, ex);
+        }
+    }
+
+    private boolean isSuccess(int statusCode) {
+        return statusCode >= 200 && statusCode < 300;
+    }
+
+    public static class TransferException extends Exception {
+        public TransferException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+}
+```
+
+In the example above, the exception handling is done by a try-with-resources block with multiple catch blocks and by using a user-defined TransferException, which is thrown as an application exception in the error case.
+
+Important for exception handling is to think about which exceptions can be bundled in one `catch`block and to define your own expressive exceptions. Also important is not to throw runtime exceptions if it is avoidable. For example, an `IllegalStateException`should only be thrown as a last option if nothing else is possible to handle the error. There is also one more point: the `throws` statement is the same as with function parameters. Let's say there are more than 3 Exceptions listed in the `throws` clause; the function's design is not straightforward, and too much error handling is delegated to the callers. If you have, for example, 30 or more callers, they have to handle the whole exception list in their own way, so the once-and-only-once rule is definitely broken. What has to be taken into account is using the `finally` block if there is a resource to close or some cleanup has to take place in each case, the `good case` and the `exception case`. 
+  
+
+In the next article, I'll take a closer look at Python and Clojure.
  
 **NOTE:** Copyright statement
 - Harald Glab-Plhak
