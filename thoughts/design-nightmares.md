@@ -86,7 +86,7 @@ But nesting classes, interfaces, or enums inside a record is a bad idea. Here is
 #### Why Nesting inside a Record leads to Poor Design
 
 1. **Violates the Single Responsibility Principle (SRP)**: A record's sole job is to be a transparent, immutable data carrier ("dumb data"). The moment you start nesting classes, enums, or interfaces inside it, the record becomes a "kitchen sink" mixing data definitions with architectural behavior.
-2. **Confuses Mutability Expectations**: Records are strictly immutable. If you nest a traditional class inside a record, that inner class can have mutable fields. This creates a confusing hybrid object that looks immutable from the outside but can change state on the inside.
+2. **Confuses Mutability Expectations**: Records are strictly immutable. If you nest a traditional class inside a record, that inner class can have mutable fields. This creates a confusing hybrid object that appears immutable from the outside but can change state internally.
 3. **Reduces Readability and Reusability**: Nesting classes inside a record forces other parts of your application to write deeply nested types (e.g., OuterRecord.InnerClass). If another part of your application needs to use that inner class independently, it is awkwardly tied to the record.
 
 
@@ -263,7 +263,7 @@ public enum OrderStatusBad {
 
 
 ```
-This is bad design because it is not clear what happens here, the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
+This is bad design because it is not clear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
 
 - **Broken Singleton Immutability:** Enum constants (PENDING, PAID, SHIPPED) exist only once per JVM classloader. Adding setters (setLabel) or mutable counters (transitionCount++) means one user's request silently mutates the enum constant for every other user in the system.
 - **Race Conditions & Memory Leaks:** Unsynchronized writes to transitionCount and unbounded growth in private static final List<String> AUDIT_LOG cause concurrency bugs and memory leaks in long-running applications.
@@ -521,6 +521,249 @@ Or, if you like to avoid nested loops and make it more functional style, use the
 ```
 Another statement that can cause trouble if used is `continue` or both `continue` and `break` in the same logic, like here:
 
+```java
+
+
+int i = 0;
+while (i < 10) {
+    if (i == 3) {
+        continue; // Infinite loop! i stays 3 forever
+    }
+    if (i == 7) {
+        break;    // Never reached
+    }
+    System.out.println(i);
+    i++; // Skipped when i == 3
+}
+
+```
+
+In the example above, the loop is infinite because continue is executed if `i is 3` and so `i++` is never reached again. The `break` is also never reached. If the conditions are more complex, it can be hard to detect an infinite loop.
+
+Another pitfall is shown in the following statements:
+
+```java
+
+for (int i = 1; i <= 10; i++) {
+    if (i % 2 == 0) {
+        continue; // Skips all even numbers
+    }
+    if (i == 6) {
+        break;    // NEVER REACHED because 6 is even!
+    }
+    System.out.println(i);
+}
+
+```
+
+In that example, the first branch skips all even numbers, while the second branch checks whether the counter equals 6. So the second branch can never be true.
+
+It is sometimes a good idea to use a return statement at the end, rather than a conditional return in the middle of a function/method. Normally, this is done to save execution time. I prefer to have only one return statement per function. The main reason is better readability and a better understanding of the function's logic. Nowadays, it shouldn't be a problem for execution time either, because processing units have become very fast.
+
+#### _**Here are some examples of good and bad usage:**_
+
+_**Here we have clean logic with an early return after a check to avoid errors, a continue for orders that do not count, and a return statement at the end of the function.**_ 
+```java
+
+public double calculateBatchTotal(List<Order> orders, double maxBudget) {
+    // Return #1: Guard clause for empty/null input
+    if (orders == null || orders.isEmpty()) {
+        return 0.0;
+    }
+
+    double total = 0.0;
+
+    for (Order order : orders) {
+        // Continue: Skip irrelevant items cleanly at the top
+        if (!"APPROVED".equals(order.getStatus())) {
+            continue;
+        }
+
+        // Break: Stop processing once the budget threshold is met
+        if (total + order.getAmount() > maxBudget) {
+            break;
+        }
+
+        total += order.getAmount();
+    }
+
+    // Return #2: Standard successful exit
+    return total;
+}
+
+```
+
+
+
+_**Now here is a function where the developer can get confused if they look at it because the statements are used to get the logic running somehow:**_
+
+```java
+
+public String findFirstValidBatch(List<Batch> batches) {
+    int validCount = 0;
+
+    for (Batch batch : batches) {
+        if (batch.getItems().isEmpty()) {
+            continue;
+        }
+
+        for (Item item : batch.getItems()) {
+            if (item.isCorrupted()) {
+                // Red flag: Only breaks the inner loop, leaving dirty state
+                break; 
+            }
+
+            if (item.isPriority()) {
+                // Return #1: Buried two levels deep
+                return batch.getId();
+            }
+
+            if (item.getValue() <= 0) {
+                continue;
+            }
+
+            validCount++;
+        }
+
+        if (validCount > 10) {
+            // Return #2: Different indentation level, relies on carried-over count
+            return batch.getId();
+        }
+    }
+
+    // Return #3: Fallback exit
+    return null;
+}
+
+``` 
+#### Here some reasons why it is so confusing:
+
+
+
+The example shows well that sometimes such statements are used to get the code up and running without thinking about how 00many sources of errors this code produces. 
+
+
+- If a batch fails halfway through due to `item.isCorrupted()`, `validCount` is never reset before the outer loop moves to the next batch.
+- Developers reading this often misread `break` as skipping the entire batch rather than just exiting the inner loop.
+
+_**And now a real horror scenario where connections to SSL can be broken unintentionally, and the code gets really confusing:**_
+
+
+```java
+
+public String processStream(Queue<Packet> packets, SocketConnection conn) {
+    StringBuilder buffer = new StringBuilder();
+    int retries = 0;
+
+    PACKET_LOOP:
+    while (!packets.isEmpty()) {
+        Packet pkt = packets.poll();
+
+        switch (pkt.getType()) {
+            case "PING":
+                if (retries > 3) {
+                    // Return #1: Resource leak! Forgot conn.close()
+                    return "TIMEOUT";
+                }
+                retries++;
+                continue PACKET_LOOP;
+
+            case "END":
+                if (buffer.length() == 0) {
+                    // Return #2: Resource leak! Skips cleanup below
+                    return "EMPTY";
+                }
+                // Breaks out of while loop (not just switch) to reach close()
+                break PACKET_LOOP;
+
+            case "DATA":
+                if (pkt.isEncrypted()) {
+                    if (!conn.decrypt(pkt)) {
+                        retries++;
+                        if (retries > 3) {
+                            conn.close();
+                            // Return #3: Duplicated cleanup logic
+                            return "DECRYPT_FAIL";
+                        }
+                        continue;
+                    }
+                }
+                buffer.append(pkt.getPayload());
+                break;
+
+            default:
+                continue;
+        }
+
+        // Trap: Silently skipped whenever any 'continue' executes above
+        retries = 0;
+    }
+
+    conn.close();
+    // Return #4: Only path that naturally reaches close()
+    return buffer.toString();
+}
+
+```
+#### Why this is a nightmare:
+
+- **Mixed break scopes:** Inside a switch, a normal break exits the switch, while break _PACKET_LOOP_ exits the while loop. Mixing both in one block invites accidental infinite loops or premature exits.
+- **Resource leaks:** Return \#1 and Return \#2 bypass `conn.close()` completely (in Java, SocketConnection should be wrapped in a try-with-resources block instead).
+- **State traps:** Because `continue` jumps straight to the next `loop iteration`, `retries = 0` at the bottom only runs after a successful _DATA_ packet, silently breaking retry limits if _PING_ and default packets alternate.
+
+For the last example, a clean correction will be:
+
+```java
+public String processStream(Queue<Packet> packets, SocketConnection conn) {
+    // 1. try-with-resources guarantees conn.close() runs on EVERY return path
+    try (conn) {
+        StringBuilder buffer = new StringBuilder();
+        int retries = 0;
+
+        while (!packets.isEmpty()) {
+            Packet pkt = packets.poll();
+
+            switch (pkt.getType()) {
+                case "PING":
+                    if (++retries > 3) {
+                        return "TIMEOUT"; // Safe: conn closes automatically
+                    }
+                    break; // Cleanly exits switch only (no label needed)
+
+                case "END":
+                    return buffer.isEmpty() ? "EMPTY" : buffer.toString();
+
+                case "DATA":
+                    if (!appendDataPacket(pkt, conn, buffer)) {
+                        if (++retries > 3) {
+                            return "DECRYPT_FAIL";
+                        }
+                        break;
+                    }
+                    retries = 0; // Explicitly reset ONLY on successful data
+                    break;
+
+                default:
+                    // Ignore unknown packets without touching retry state
+                    break;
+            }
+        }
+
+        return buffer.toString();
+    }
+}
+
+// 2. Extracted helper isolates encryption complexity from loop flow
+private boolean appendDataPacket(Packet pkt, SocketConnection conn, StringBuilder buffer) {
+    if (pkt.isEncrypted() && !conn.decrypt(pkt)) {
+        return false;
+    }
+    buffer.append(pkt.getPayload());
+    return true;
+}
+
+
+```
 ----- will be continued soon ----- 
 **NOTE:** Copyright statement
 - Harald Glab-Plhak
