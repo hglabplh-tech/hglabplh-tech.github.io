@@ -1,6 +1,6 @@
 - [GoTo top](../index.html)
 - [GoTo index](./index.html)
-- [GoTo Next](./timelines.html)
+- [GoTo Next](./design-nightmares-3.html)
 - [Go Back](./index.html)
 
 # Nightmares of design and coding fails - Part 1 
@@ -28,7 +28,7 @@ Developers looking at this code might mistakenly assume that each method annotat
 
 ##### 3\. Serious Thread-Safety Risks
 
-Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.
+Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, leading to unpredictable results.
 
 Here is a code example that compiles and works, but it may be the greatest nightmare ever:
 
