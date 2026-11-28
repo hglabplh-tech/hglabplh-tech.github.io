@@ -761,10 +761,21 @@ private boolean appendDataPacket(Packet pkt, SocketConnection conn, StringBuilde
     buffer.append(pkt.getPayload());
     return true;
 }
-
-
 ```
------ will be continued soon ----- 
+
+
+#### What Changed and Why It Works
+
+- **Zero Resource Leaks (try (conn)):** Using Java 9+ effectively-final try-with-resources guarantees conn.close() is called regardless of whether the method exits via TIMEOUT, EMPTY, DECRYPT_FAIL, an exception, or normal completion.
+
+- **No Labeled Jumps (PACKET_LOOP removed):** Because END immediately returns the final result instead of breaking out to reach conn.close(), we no longer need break PACKET_LOOP or continue PACKET_LOOP. Every break inside the switch now has one consistent meaning: exit the switch.
+
+- **Explicit State Transitions:*** Instead of relying on a hidden retries = 0 trap at the bottom of the loop, retries is explicitly incremented on failures and explicitly reset to 0 right where a DATA packet succeeds.
+
+- **Flat Readability:** Extracting appendDataPacket removes three levels of nested if statements from the main loop, allowing you to read the state machine like a table of contents.
+
+----- will be continued soon -----
+ 
 **NOTE:** Copyright statement
 - Harald Glab-Plhak
 - Computer Science since 1992
