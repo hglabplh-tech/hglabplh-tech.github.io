@@ -1354,7 +1354,7 @@ github.com style (c) Vasily Polovnyov <vast@whiteants.net>
 - [GoTo Next](./timelines.html)
 - [Go Back](./index.html)
 
-# Nightmares of design and coding fails
+# Nightmares of design and coding fails - Part 1 
 
 ## Nightmares in Java
 
@@ -1379,7 +1379,7 @@ Developers looking at this code might mistakenly assume that each method annotat
 
 ##### 3\. Serious Thread-Safety Risks
 
-Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against asynchronous access, which can lead to unpredictable results in the worst case.
+Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.
 
 Here is a code example that compiles and works, but it may be the greatest nightmare ever:
 
@@ -1500,7 +1500,7 @@ public enum PaymentProcessor {
 
 This is useful because the inner interface is used only with the enum values, which define the strategy interface as a value. The interface works only on the enumeration values to find the right strategy, nothing else. 
 
-So the strategy interface has a direct relation to he enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that
+So the strategy interface is directly related to the enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that
 
 ```java
 public enum ConnectionStates {
@@ -1614,7 +1614,7 @@ public enum OrderStatusBad {
 
 
 ```
-This is bad design because it is not clear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
+This is bad design because it's unclear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
 
 - **Broken Singleton Immutability:** Enum constants (PENDING, PAID, SHIPPED) exist only once per JVM classloader. Adding setters (setLabel) or mutable counters (transitionCount++) means one user's request silently mutates the enum constant for every other user in the system.
 - **Race Conditions & Memory Leaks:** Unsynchronized writes to transitionCount and unbounded growth in private static final List<String> AUDIT_LOG cause concurrency bugs and memory leaks in long-running applications.
@@ -2459,7 +2459,7 @@ In the next article, I'll take a closer look at Python and Clojure.
 <li><a href="./timelines.html">GoTo Next</a></li>
 <li><a href="./index.html">Go Back</a></li>
 </ul>
-<h1>Nightmares of design and coding fails</h1>
+<h1>Nightmares of design and coding fails - Part 1</h1>
 <h2>Nightmares in Java</h2>
 <h3>1. An Inner Class with its own logic in an Annotation</h3>
 <p>The first example of an architectural nightmare in Java is an inner class with its own logic in an Annotation. This bad pattern creates incorrect associations. The inner class is automatically static. It is not instantiated with the Annotation. Since an Annotation is a completely passive construct that should only attribute a Class, Method, or Parameter, the inner class is misplaced here. The logic for deciding what to do with an annotation must live in an external Top-level class. Here are some key reasons why this is a very bad idea:</p>
@@ -2474,7 +2474,7 @@ In the next article, I'll take a closer look at Python and Clojure.
 <li>To actually use it, a developer would still have to manually type <code>new MethodDescriberBad.BadIdea(X)</code>. The nesting provides no architectural automation; it is just an awkward folder structure.</li>
 </ul>
 <h5>3. Serious Thread-Safety Risks</h5>
-<p>Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against asynchronous access, which can lead to unpredictable results in the worst case.</p>
+<p>Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.</p>
 <p>Here is a code example that compiles and works, but it may be the greatest nightmare ever:</p>
 <p><strong>DO NOT DO IT</strong></p>
 <pre><code class="language-java">@Target(value = {ElementType.METHOD})
@@ -2573,7 +2573,7 @@ public @interface MethodDescriberBad {
 }
 </code></pre>
 <p>This is useful because the inner interface is used only with the enum values, which define the strategy interface as a value. The interface works only on the enumeration values to find the right strategy, nothing else.</p>
-<p>So the strategy interface has a direct relation to he enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that</p>
+<p>So the strategy interface is directly related to the enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that</p>
 <pre><code class="language-java">public enum ConnectionStates {
 	CREATED,
 	CONNECTED,
@@ -2679,7 +2679,7 @@ public enum OrderStatusBad {
 
 
 </code></pre>
-<p>This is bad design because it is not clear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:</p>
+<p>This is bad design because it's unclear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:</p>
 <ul>
 <li><strong>Broken Singleton Immutability:</strong> Enum constants (PENDING, PAID, SHIPPED) exist only once per JVM classloader. Adding setters (setLabel) or mutable counters (transitionCount++) means one user's request silently mutates the enum constant for every other user in the system.</li>
 <li><strong>Race Conditions &amp; Memory Leaks:</strong> Unsynchronized writes to transitionCount and unbounded growth in private static final List<String> AUDIT_LOG cause concurrency bugs and memory leaks in long-running applications.</li>

@@ -3,7 +3,7 @@
 - [GoTo Next](./timelines.html)
 - [Go Back](./index.html)
 
-# Nightmares of design and coding fails
+# Nightmares of design and coding fails - Part 1 
 
 ## Nightmares in Java
 
@@ -28,7 +28,7 @@ Developers looking at this code might mistakenly assume that each method annotat
 
 ##### 3\. Serious Thread-Safety Risks
 
-Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against asynchronous access, which can lead to unpredictable results in the worst case.
+Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.
 
 Here is a code example that compiles and works, but it may be the greatest nightmare ever:
 
@@ -149,7 +149,7 @@ public enum PaymentProcessor {
 
 This is useful because the inner interface is used only with the enum values, which define the strategy interface as a value. The interface works only on the enumeration values to find the right strategy, nothing else. 
 
-So the strategy interface has a direct relation to he enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that
+So the strategy interface is directly related to the enum values. Other approaches, like defining interfaces and other classes inside an enumeration, are also bad. This is a bad design decision. Enumerations are a classic way to enumerate values and give them names for more readable code. A pure enumeration looks like that
 
 ```java
 public enum ConnectionStates {
@@ -263,7 +263,7 @@ public enum OrderStatusBad {
 
 
 ```
-This is bad design because it is not clear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
+This is bad design because it's unclear what happens here; the logic is mixed up, and an enum constant's behavior can change at runtime. Here is the explanation in detail:
 
 - **Broken Singleton Immutability:** Enum constants (PENDING, PAID, SHIPPED) exist only once per JVM classloader. Adding setters (setLabel) or mutable counters (transitionCount++) means one user's request silently mutates the enum constant for every other user in the system.
 - **Race Conditions & Memory Leaks:** Unsynchronized writes to transitionCount and unbounded growth in private static final List<String> AUDIT_LOG cause concurrency bugs and memory leaks in long-running applications.
