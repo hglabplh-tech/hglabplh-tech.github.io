@@ -5,6 +5,8 @@
 
 I write these articles for professionals and students who want to learn how state-of-the-art design and development evolved over time. This helps to understand how modern techniques were developed and why the new techniques, which are sometimes based on theoretical work from the 1930s to the 1960s, were developed. Some techniques were developed theoretically long ago and are used today nearly unchanged because today's machines have enough computing power. I am convinced that knowing what is under the hood helps you get better results, even with modern techniques like the **functional paradigm, object-oriented paradigm, distributed systems, modern AI development, and cloud systems**, to name a few.
 
+The other things I write about are coding techniques to avoid errors and mitigating the entropy of a project. This is important because a project's high-level design can be good, but if the design and the techniques in the code are bad or against the rules of software engineering, the problem of missing testability and code quality destroys the project's success. This and many other experiences during a long career as software engineer are valuable talking about to reflect how the goal that projects succeed can be reached best. It is done to show how software hacking turns to software engineering for getting scalable and stable solutions. 
+
 
 - [Design and coding nightmares in different languages](design-nightmares-preface.html)
 - [The timlines of concepts & principals & programming languages ](./timelines.html)
