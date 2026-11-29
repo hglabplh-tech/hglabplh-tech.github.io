@@ -1349,10 +1349,10 @@ github.com style (c) Vasily Polovnyov <vast@whiteants.net>
 </head>
 <body>
 <textarea id="source" style="display: none">
-- [GoTo top](../index.html)
-- [GoTo index](./index.html)
-- [GoTo Next](./design-nightmares-3.html)
-- [Go Back](./index.html)
+- [Go to top](../index.html)
+- [Go to index](./index.html)
+- [Go Next](./design-nightmares-3.html)
+- [Go Back](./design-nightmares-preface.html)
 
 # Nightmares of design and coding fails - Part 1 
 
@@ -1379,7 +1379,7 @@ Developers looking at this code might mistakenly assume that each method annotat
 
 ##### 3\. Serious Thread-Safety Risks
 
-Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.
+Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, leading to unpredictable results.
 
 Here is a code example that compiles and works, but it may be the greatest nightmare ever:
 
@@ -2454,10 +2454,10 @@ In the next article, I'll take a closer look at Python and Clojure.
 </textarea>
 <div id="markdown">
 <ul>
-<li><a href="../index.html">GoTo top</a></li>
-<li><a href="./index.html">GoTo index</a></li>
-<li><a href="./design-nightmares-3.html">GoTo Next</a></li>
-<li><a href="./index.html">Go Back</a></li>
+<li><a href="../index.html">Go to top</a></li>
+<li><a href="./index.html">Go to index</a></li>
+<li><a href="./design-nightmares-3.html">Go Next</a></li>
+<li><a href="./design-nightmares-preface.html">Go Back</a></li>
 </ul>
 <h1>Nightmares of design and coding fails - Part 1</h1>
 <h2>Nightmares in Java</h2>
@@ -2474,7 +2474,7 @@ In the next article, I'll take a closer look at Python and Clojure.
 <li>To actually use it, a developer would still have to manually type <code>new MethodDescriberBad.BadIdea(X)</code>. The nesting provides no architectural automation; it is just an awkward folder structure.</li>
 </ul>
 <h5>3. Serious Thread-Safety Risks</h5>
-<p>Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, which can lead to unpredictable results.</p>
+<p>Annotations are read at runtime several times by many frameworks for testing (JUnit), transaction handling (i.e., Isolation Levels) using databases inside application containers, and so on. This happens in asynchronous mode. The problem with the inner class is that, in that case, the state can change in parallel without protection against concurrent access, leading to unpredictable results.</p>
 <p>Here is a code example that compiles and works, but it may be the greatest nightmare ever:</p>
 <p><strong>DO NOT DO IT</strong></p>
 <pre><code class="language-java">@Target(value = {ElementType.METHOD})

@@ -1,7 +1,7 @@
-- [GoTo top](../index.html)
-- [GoTo index](./index.html)
-- [GoTo Next](./design-nightmares-3.html)
-- [Go Back](./index.html)
+- [Go to top](../index.html)
+- [Go to index](./index.html)
+- [Go Next](./design-nightmares-3.html)
+- [Go Back](./design-nightmares-preface.html)
 
 # Nightmares of design and coding fails - Part 1 
 
